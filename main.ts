@@ -12,7 +12,7 @@
 // and writes exactly what buildDossier returns, so two runs produce
 // identical bytes. Nothing here touches the network.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier } from "./vendor/makefun-frontend.ts";
@@ -21,8 +21,13 @@ const repoRoot = dirname(fileURLToPath(import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
 function freshDir(path) {
-  rmSync(path, { recursive: true, force: true });
+  // Never remove the output dir itself: on the grader /output is a mounted
+  // writable volume, so removing it fails (EBUSY) and the run exits 1.
+  // Clear only its contents, then make sure the dir exists.
   mkdirSync(path, { recursive: true });
+  for (const child of readdirSync(path)) {
+    rmSync(join(path, child), { recursive: true, force: true });
+  }
 }
 
 function copyTree(name) {
